@@ -7,6 +7,13 @@ var terminado: bool = false
 func _ready() -> void:
 	for bateria: Area2D in [$BateriaA, $BateriaB]:
 		bateria.body_entered.connect(_recoger_bateria.bind(bateria))
+	$Dron/Zona.body_entered.connect(_on_dron_body_entered)
+	$Temporizador.timeout.connect(_on_temporizador_timeout)
+	$Temporizador.start()
+
+func _process(_delta: float) -> void:
+	if not $Temporizador.is_stopped():
+		$Contador.text = "Tiempo: %d s" % ceili($Temporizador.time_left)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reiniciar"):
@@ -16,13 +23,12 @@ func _on_sensor_body_entered(cuerpo: Node2D) -> void:
 	if baterias >= 2:
 		if activaciones >= 1:
 			activaciones = 1
-		else: 
-			activaciones += 1	
+		else:
+			activaciones += 1
 		$Puerta/Forma.set_deferred("disabled", true)
 		$Puerta.hide()
 		$Estado.text = "%s ha activado el sensor." % cuerpo.name
 		_actualizar_marcador()
-	
 
 func _recoger_bateria(_cuerpo: Node2D, bateria: Area2D) -> void:
 	bateria.queue_free()
@@ -37,7 +43,26 @@ func _on_salida_body_entered(_cuerpo: Node2D) -> void:
 		$Estado.text = "Te faltan baterías. Recógelas y vuelve a entrar."
 		return
 	terminado = true
+	$Temporizador.stop()
+	$Contador.text = ""
 	$Estado.text = "Entrega completada. Pulsa R para repetir."
+
+func _on_dron_body_entered(_cuerpo: Node2D) -> void:
+	_game_over("El dron te ha alcanzado.")
+
+func _on_temporizador_timeout() -> void:
+	_game_over("Se ha acabado el tiempo.")
+
+func _game_over(motivo: String) -> void:
+	if terminado:
+		return
+	terminado = true
+	$Temporizador.stop()
+	$Contador.text = ""
+	$GameOver.text = "GAME OVER"
+	$Estado.text = motivo + " Pulsa R para repetir."
+	$Jugador.set_physics_process(false)
+	$Dron.set_physics_process(false)
 
 func _actualizar_marcador() -> void:
 	$Marcador.text = "Baterías %d/2     ·     Activaciones %d" % [baterias, activaciones]
